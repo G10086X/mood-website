@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>情绪可视化</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5f5f3;
+  transition: background 1.2s ease;
+}
+#app {
+  width: 100%;
+  max-width: 480px;
+  padding: 3rem 2rem;
+  text-align: center;
+}
+.title {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #888;
+  margin-bottom: 2.5rem;
+  font-weight: 500;
+}
+.input-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 2.5rem;
+}
+.input-row input {
+  flex: 1;
+  font-size: 16px;
+  padding: 10px 14px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  outline: none;
+  background: rgba(255,255,255,0.8);
+  transition: border-color 0.2s, background 0.8s;
+}
+.input-row input:focus { border-color: #999; }
+.input-row button {
+  padding: 10px 20px;
+  font-size: 14px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.8);
+  cursor: pointer;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+.input-row button:hover { background: rgba(255,255,255,1); }
+#mood-display {
+  font-size: 48px;
+  font-weight: 500;
+  color: #222;
+  margin-bottom: 0.5rem;
+  min-height: 60px;
+  transition: color 1s ease;
+}
+#mood-desc {
+  font-size: 15px;
+  color: #666;
+  min-height: 24px;
+  margin-bottom: 2.5rem;
+  transition: color 1s ease;
+  line-height: 1.6;
+}
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.preset-btn {
+  font-size: 13px;
+  padding: 7px 16px;
+  border-radius: 20px;
+  border: 1px solid #ddd;
+  background: rgba(255,255,255,0.7);
+  color: #555;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.preset-btn:hover {
+  background: rgba(255,255,255,1);
+  color: #222;
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <p class="title">情绪可视化</p>
+  <div class="input-row">
+    <input type="text" id="mood-input" placeholder="输入你现在的心情..." />
+    <button onclick="detectMood()">感受</button>
+  </div>
+  <div id="mood-display"></div>
+  <div id="mood-desc"></div>
+  <div class="presets">
+    <button class="preset-btn" onclick="applyMood('开心')">开心</button>
+    <button class="preset-btn" onclick="applyMood('忧郁')">忧郁</button>
+    <button class="preset-btn" onclick="applyMood('愤怒')">愤怒</button>
+    <button class="preset-btn" onclick="applyMood('伤心')">伤心</button>
+    <button class="preset-btn" onclick="applyMood('平静')">平静</button>
+    <button class="preset-btn" onclick="applyMood('焦虑')">焦虑</button>
+    <button class="preset-btn" onclick="applyMood('兴奋')">兴奋</button>
+    <button class="preset-btn" onclick="applyMood('疲惫')">疲惫</button>
+  </div>
+</div>
+<script>
+const moods = {
+  '开心': { bg: '#fffbf0', body: '#fef3d0', emoji: '😊', desc: '阳光温暖，一切都刚刚好' },
+  '快乐': { bg: '#fffbf0', body: '#fef3d0', emoji: '😄', desc: '满心欢喜，停不下来' },
+  '高兴': { bg: '#fffbf0', body: '#fef3d0', emoji: '😊', desc: '心里暖暖的' },
+  '忧郁': { bg: '#f0f0ee', body: '#e4e4e0', emoji: '🌧', desc: '灰色的天，静静地待着' },
+  '愤怒': { bg: '#fff5f5', body: '#ffe0e0', emoji: '🔥', desc: '心里有火，需要出口' },
+  '生气': { bg: '#fff5f5', body: '#ffe0e0', emoji: '😠', desc: '胸口憋着一口气' },
+  '伤心': { bg: '#f0f6ff', body: '#dceeff', emoji: '💧', desc: '像雨天，安静地流着' },
+  '难过': { bg: '#f0f6ff', body: '#dceeff', emoji: '😢', desc: '心里有点空' },
+  '平静': { bg: '#f0faf5', body: '#d6f0e4', emoji: '🌿', desc: '什么都好，就这样' },
+  '安静': { bg: '#f0faf5', body: '#d6f0e4', emoji: '🍃', desc: '内心平和，呼吸顺畅' },
+  '焦虑': { bg: '#fffaf0', body: '#fdecc8', emoji: '⚡', desc: '停不下来，心里乱乱的' },
+  '紧张': { bg: '#fffaf0', body: '#fdecc8', emoji: '😰', desc: '绷着，等一个结果' },
+  '兴奋': { bg: '#f8f5ff', body: '#ece5ff', emoji: '✨', desc: '要发生什么好事了！' },
+  '期待': { bg: '#f8f5ff', body: '#ece5ff', emoji: '🌟', desc: '心跳快了一拍' },
+  '疲惫': { bg: '#f5f5f3', body: '#eaeae6', emoji: '🌙', desc: '需要休息了，放下吧' },
+  '累': { bg: '#f5f5f3', body: '#eaeae6', emoji: '😪', desc: '身体在说：够了' },
+  '孤独': { bg: '#f0f4ff', body: '#dde6ff', emoji: '🌌', desc: '一个人，也是一种状态' },
+  '感动': { bg: '#fff5f9', body: '#ffe0ee', emoji: '🌸', desc: '心里有什么被触到了' },
+};
+
+function applyMood(keyword) {
+  let matched = null;
+  for (const key of Object.keys(moods)) {
+    if (keyword.includes(key)) { matched = moods[key]; break; }
+  }
+  if (!matched) matched = { bg: '#f5f5f3', body: '#eaeae6', emoji: '🤔', desc: '这种感受，只有你自己懂' };
+
+  document.body.style.background = matched.body;
+  document.getElementById('mood-display').textContent = matched.emoji + ' ' + keyword;
+  document.getElementById('mood-desc').textContent = matched.desc;
+  document.getElementById('mood-input').value = keyword;
+}
+
+function detectMood() {
+  const val = document.getElementById('mood-input').value.trim();
+  if (!val) return;
+  applyMood(val);
+}
+
+document.getElementById('mood-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') detectMood();
+});
+</script>
+</body>
+</html>
